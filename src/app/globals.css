@@ -1025,11 +1025,33 @@ svg {
   }
 }
 
-.statistics-float {
+@keyframes statistics-float-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.86);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.statistics-float-wrap {
   position: fixed;
   right: 0.85rem;
   bottom: 7.6rem;
   z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.55rem;
+}
+
+.statistics-float {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1037,6 +1059,7 @@ svg {
   border: 0;
   background: transparent;
   box-shadow: none;
+  cursor: pointer;
   animation: statistics-float-bob 2.8s ease-in-out infinite;
   transition: transform 220ms ease;
 }
@@ -1056,8 +1079,36 @@ svg {
   animation: statistics-float-glow 2.8s ease-in-out infinite;
 }
 
+.statistics-float__pop {
+  position: relative;
+  max-width: 10.5rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.95rem;
+  border: 1px solid rgba(0, 255, 135, 0.35);
+  background: rgba(7, 6, 15, 0.94);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(12px);
+  animation: statistics-float-pop-in 320ms ease-out both;
+}
+
+.statistics-float__pop-dot {
+  position: absolute;
+  right: 1.1rem;
+  bottom: -0.35rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  rotate: 45deg;
+  border-right: 1px solid rgba(0, 255, 135, 0.35);
+  border-bottom: 1px solid rgba(0, 255, 135, 0.35);
+  background: rgba(7, 6, 15, 0.94);
+}
+
 @media (min-width: 640px) {
-  .statistics-float {
+  .statistics-float-wrap {
     right: 1.2rem;
     bottom: 9.25rem;
   }
@@ -1070,9 +1121,23 @@ svg {
 
 @media (prefers-reduced-motion: reduce) {
   .statistics-float,
-  .statistics-float__img {
+  .statistics-float__img,
+  .statistics-float__pop {
     animation: none;
   }
+}
+
+html[data-theme="light"] .statistics-float__pop {
+  border-color: rgba(0, 158, 82, 0.35);
+  background: rgba(255, 255, 255, 0.96);
+  color: #220528;
+  box-shadow: 0 14px 32px rgba(55, 0, 60, 0.14);
+}
+
+html[data-theme="light"] .statistics-float__pop-dot {
+  border-right-color: rgba(0, 158, 82, 0.35);
+  border-bottom-color: rgba(0, 158, 82, 0.35);
+  background: rgba(255, 255, 255, 0.96);
 }
 
 .football-assistant__peek {
