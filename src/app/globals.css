@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* MyBet News embed — hide soccer.co.ke logo / header / footer chrome */
+html[data-mybet-embed="1"] .site-header,
+html[data-mybet-embed="1"] body > footer,
+html[data-mybet-embed="1"] footer.mt-auto {
+  display: none !important;
+}
+
 :root,
 html[data-theme="dark"] {
   --pl-purple: #37003c;

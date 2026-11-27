@@ -7,10 +7,12 @@ import { DeferredWidgets } from "@/components/deferred-widgets";
 import { IframeBridge } from "@/components/iframe-bridge";
 import { SiteFooter, SiteHeader } from "@/components/layout";
 import { MobileZoomLock } from "@/components/mobile-zoom-lock";
-import { HideOnAdmin } from "@/components/site-chrome";
+import { HideOnAdmin, HideOnMyBetEmbed } from "@/components/site-chrome";
 import { ThemeProvider, themeBootScript } from "@/components/theme-provider";
 import { rootMetadata } from "@/lib/seo";
 import "./globals.css";
+
+const mybetEmbedBootScript = `(function(){try{var q=new URLSearchParams(location.search);if(q.get("embed")==="mybet"||q.get("embed")==="1"){sessionStorage.setItem("mybet-embed","1");}if(sessionStorage.getItem("mybet-embed")==="1"&&window.parent!==window){document.documentElement.dataset.mybetEmbed="1";}}catch(e){}})();`;
 
 const inter = Inter({
   variable: "--font-inter",
@@ -54,18 +56,29 @@ export default function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: mybetEmbedBootScript }} />
       </head>
       <body className="flex min-h-full flex-col overflow-x-hidden font-sans text-[var(--fg)] antialiased">
         <ThemeProvider>
           <MobileZoomLock />
           <IframeBridge />
           <HideOnAdmin>
-            <SiteHeader />
+            <Suspense fallback={null}>
+              <HideOnMyBetEmbed>
+                <SiteHeader />
+              </HideOnMyBetEmbed>
+            </Suspense>
           </HideOnAdmin>
           <main className="min-w-0 flex-1 overflow-x-hidden">{children}</main>
           <HideOnAdmin>
-            <SiteFooter />
-            <DeferredWidgets />
+            <Suspense fallback={null}>
+              <HideOnMyBetEmbed>
+                <>
+                  <SiteFooter />
+                  <DeferredWidgets />
+                </>
+              </HideOnMyBetEmbed>
+            </Suspense>
           </HideOnAdmin>
           <Suspense fallback={null}>
             <AnalyticsBeacon />

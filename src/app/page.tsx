@@ -16,6 +16,10 @@ import { PAGE_SEO } from "@/lib/seo";
 export const metadata: Metadata = PAGE_SEO.home;
 export const revalidate = 120;
 
+type HomePageProps = {
+  searchParams: Promise<{ embed?: string }>;
+};
+
 const quickLinks = [
   { href: "/fixtures", label: "Matches" },
   { href: "/standings", label: "Table" },
@@ -47,7 +51,10 @@ const kenyaLinks = [
   },
 ];
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: HomePageProps) {
+  const { embed } = await searchParams;
+  const hideHero = embed === "mybet" || embed === "1";
+
   const [standings, matchBoard, europeNews, kenyaNews] = await Promise.all([
     getStandings(),
     getMatchBoard(),
@@ -67,37 +74,39 @@ export default async function HomePage() {
     <>
       <HomeJsonLd />
 
-      <section className="home-masthead relative overflow-x-clip overflow-y-visible border-b border-white/[0.08]">
-        <div className="home-masthead__glow pointer-events-none absolute inset-0" />
-        <div className="home-masthead__pitch pointer-events-none absolute inset-0" />
-        <div className="home-masthead__beam pointer-events-none absolute inset-0" />
+      {!hideHero ? (
+        <section className="home-masthead relative overflow-x-clip overflow-y-visible border-b border-white/[0.08]">
+          <div className="home-masthead__glow pointer-events-none absolute inset-0" />
+          <div className="home-masthead__pitch pointer-events-none absolute inset-0" />
+          <div className="home-masthead__beam pointer-events-none absolute inset-0" />
 
-        <div className="relative mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
-          <div className="grid items-center gap-6 sm:gap-10 lg:grid-cols-[0.95fr_1.15fr] lg:gap-10">
-            <div className="home-masthead__copy relative z-[1] min-w-0 overflow-visible max-lg:overflow-hidden">
-              <div
-                className="home-masthead__player pointer-events-none absolute"
-                aria-hidden="true"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/hero-player.png"
-                  alt=""
-                  className="home-masthead__player-img"
-                />
+          <div className="relative mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
+            <div className="grid items-center gap-6 sm:gap-10 lg:grid-cols-[0.95fr_1.15fr] lg:gap-10">
+              <div className="home-masthead__copy relative z-[1] min-w-0 overflow-visible max-lg:overflow-hidden">
+                <div
+                  className="home-masthead__player pointer-events-none absolute"
+                  aria-hidden="true"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/hero-player.png"
+                    alt=""
+                    className="home-masthead__player-img"
+                  />
+                </div>
+                <div className="relative z-[1]">
+                  <HomeHeroHeadline />
+                  <HomeQuickNav links={quickLinks} />
+                </div>
               </div>
-              <div className="relative z-[1]">
-                <HomeHeroHeadline />
-                <HomeQuickNav links={quickLinks} />
-              </div>
-            </div>
 
-            <div className="home-fade-up home-fade-up--3 relative z-[2] flex w-full min-w-0 justify-center overflow-visible lg:justify-end">
-              <JantaAdvert />
+              <div className="home-fade-up home-fade-up--3 relative z-[2] flex w-full min-w-0 justify-center overflow-visible lg:justify-end">
+                <JantaAdvert />
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       <main className="home-main mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
         <HomeNews initialArticles={europeNews} limit={12} />
