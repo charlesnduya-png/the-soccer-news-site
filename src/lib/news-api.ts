@@ -884,6 +884,9 @@ function imageFilenameAlignsWithTitle(imageUrl: string, title?: string): boolean
     const file =
       new URL(imageUrl).pathname.split("/").pop()?.split(".")[0]?.toLowerCase() ??
       "";
+    // Opaque CDN hashes (no separators) are not meaningful — keep those thumbs.
+    if (!/[-_]/.test(file)) return true;
+
     const noise = new Set([
       "image",
       "photo",
@@ -913,7 +916,12 @@ function imageFilenameAlignsWithTitle(imageUrl: string, title?: string): boolean
       .replace(/\d+/g, " ")
       .split(/\s+/)
       .map((token) => token.replace(/[^a-z]/g, ""))
-      .filter((token) => token.length >= 5 && !noise.has(token));
+      .filter(
+        (token) =>
+          token.length >= 5 &&
+          !noise.has(token) &&
+          /[aeiou]/.test(token)
+      );
     if (fileTokens.length === 0) return true;
 
     const titleNorm = ` ${significantTitleTokens(title).join(" ")} `;
