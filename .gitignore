@@ -45,7 +45,11 @@ next-env.d.ts
 *.zip
 tmp-*.html
 tmp-*.xml
+tmp-*.js
+tmp-*.json
 tmp-kenya-news.json
+tmp-import-aug20/
+tmp-hosting/
 
 .vercel
 

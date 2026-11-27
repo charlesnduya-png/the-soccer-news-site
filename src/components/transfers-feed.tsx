@@ -49,7 +49,7 @@ export function TransfersFeed({
 
         const previousById = new Map(
           current
-            .filter((article) => article.image)
+            .filter((article) => Boolean(article.image))
             .map((article) => [article.id, article.image as string])
         );
         return data.articles.map((article) => {
@@ -110,12 +110,15 @@ export function TransfersFeed({
             >
               <div className="relative hidden h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-[#120c1c] sm:block">
                 <NewsArticleImage
+                  key={article.id}
                   src={
                     videoPosterUrl(article.videoUrl, article.image) ??
                     article.image
                   }
                   articleLink={article.link}
                   articleId={article.id}
+                  articleTitle={article.title}
+                  alt={article.title}
                   className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
                 />
               </div>

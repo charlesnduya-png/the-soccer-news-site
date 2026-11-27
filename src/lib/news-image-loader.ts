@@ -115,17 +115,79 @@ export function getCachedResolvedNewsImage(key: string): string | undefined {
   return hit.image;
 }
 
+export function clearResolvedNewsImage(key: string) {
+  if (!key) return;
+  resolvedImageCache.delete(key);
+  resolveInflight.delete(key);
+}
+
 export function newsImageCacheKey(article: Pick<NewsArticle, "id" | "link">) {
   return article.id || article.link;
+}
+
+/**
+ * Lightweight client check: reject CMS thumbs whose filename is clearly about
+ * someone/something else (e.g. HUSSEIN-og_image on a Red Cross story).
+ */
+export function imageLooksMismatchedForTitle(
+  imageUrl: string | undefined | null,
+  title?: string | null
+): boolean {
+  if (!imageUrl || !title?.trim()) return false;
+  try {
+    const file =
+      new URL(imageUrl).pathname.split("/").pop()?.split(".")[0]?.toLowerCase() ??
+      "";
+    const noise = new Set([
+      "image",
+      "photo",
+      "thumb",
+      "thumbnail",
+      "og",
+      "ogimage",
+      "conversions",
+      "upload",
+      "uploads",
+      "article",
+      "news",
+      "social",
+      "premium",
+      "untitled",
+      "default",
+      "featured",
+      "cover",
+      "poster",
+      "media",
+      "large",
+      "small",
+      "full",
+    ]);
+    const fileTokens = file
+      .replace(/[-_]+/g, " ")
+      .replace(/\d+/g, " ")
+      .split(/\s+/)
+      .map((token) => token.replace(/[^a-z]/g, ""))
+      .filter((token) => token.length >= 5 && !noise.has(token));
+    if (fileTokens.length === 0) return false;
+
+    const titleNorm = title
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .replace(/\s+/g, " ");
+    return !fileTokens.some((token) => titleNorm.includes(token));
+  } catch {
+    return false;
+  }
 }
 
 /** Shared client resolver — dedupes in-flight requests across cards. */
 export function resolveNewsImageClient(options: {
   link: string;
   articleId?: string;
+  title?: string;
   existingImage?: string;
 }): Promise<string | null> {
-  const { link, articleId, existingImage } = options;
+  const { link, articleId, title, existingImage } = options;
   if (!link.startsWith("http")) return Promise.resolve(null);
 
   const key = articleId || link;
@@ -137,12 +199,17 @@ export function resolveNewsImageClient(options: {
 
   const params = new URLSearchParams({ link });
   if (articleId) params.set("id", articleId);
-  if (existingImage && isHttpImageUrl(existingImage) && !isFragileNewsImage(existingImage)) {
+  if (title) params.set("title", title.slice(0, 180));
+  if (
+    existingImage &&
+    isHttpImageUrl(existingImage) &&
+    !isFragileNewsImage(existingImage)
+  ) {
     params.set("image", existingImage);
   }
 
   const promise = fetch(`/api/news-image?${params.toString()}`, {
-    cache: "force-cache",
+    cache: "no-store",
   })
     .then(async (res) => {
       if (!res.ok) return null;

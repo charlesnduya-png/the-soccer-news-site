@@ -20,18 +20,23 @@ function NewsImage({
   src,
   articleLink,
   articleId,
+  articleTitle,
   priority,
 }: {
   src?: string;
   articleLink?: string;
   articleId?: string;
+  articleTitle?: string;
   priority?: boolean;
 }) {
   return (
     <NewsArticleImage
+      key={articleId || articleLink}
       src={src}
       articleLink={articleLink}
       articleId={articleId}
+      articleTitle={articleTitle}
+      alt={articleTitle}
       priority={priority}
       className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
     />
@@ -67,6 +72,7 @@ export function NewsCard({ article, featured = false }: NewsCardProps) {
             poster={poster}
             articleLink={article.link}
             articleId={article.id}
+            articleTitle={article.title}
             priority={featured}
             featured={featured}
           />
@@ -127,6 +133,7 @@ export function NewsCard({ article, featured = false }: NewsCardProps) {
           src={poster}
           articleLink={article.link}
           articleId={article.id}
+          articleTitle={article.title}
           priority={featured}
         />
         <div className="news-card__shade news-card__shade--story absolute inset-0" />
@@ -188,7 +195,7 @@ export function NewsGrid({ articles }: NewsGridProps) {
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <NewsCard article={featured} featured />
+      <NewsCard key={featured.id} article={featured} featured />
       {rest.map((article) => (
         <NewsCard key={article.id} article={article} />
       ))}

@@ -39,6 +39,7 @@ type NewsVideoCardMediaProps = {
   poster?: string;
   articleLink?: string;
   articleId?: string;
+  articleTitle?: string;
   priority?: boolean;
   featured?: boolean;
   className?: string;
@@ -53,6 +54,7 @@ export function NewsVideoCardMedia({
   poster,
   articleLink,
   articleId,
+  articleTitle,
   priority = false,
   featured = false,
   className = "absolute inset-0",
@@ -102,9 +104,12 @@ export function NewsVideoCardMedia({
     >
       <span className="absolute inset-0 bg-gradient-to-br from-[#37003c] to-[#07060f]">
         <NewsArticleImage
+          key={articleId || articleLink}
           src={poster}
           articleLink={articleLink}
           articleId={articleId}
+          articleTitle={articleTitle || title}
+          alt={articleTitle || title}
           priority={priority}
           className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover/video:scale-[1.03]"
         />

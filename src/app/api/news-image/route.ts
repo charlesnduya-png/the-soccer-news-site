@@ -19,13 +19,14 @@ export async function OPTIONS() {
 
 /**
  * On-demand news thumbnail resolver for the inbuilt image loader.
- * Query: ?link=<articleUrl>&id=<optionalArticleId>&image=<optionalKnownImage>
+ * Query: ?link=&id=&image=&title=  (title keeps wrong CMS thumbs off the card)
  */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const link = searchParams.get("link")?.trim() ?? "";
   const id = searchParams.get("id")?.trim() || undefined;
   const existing = searchParams.get("image")?.trim() || undefined;
+  const title = searchParams.get("title")?.trim() || undefined;
 
   if (!link.startsWith("http")) {
     return NextResponse.json(
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const image = await resolveNewsArticleImage(link, existing);
+    const image = await resolveNewsArticleImage(link, existing, title);
     if (image) {
       attachResolvedArticleImage(id, link, image);
     }
@@ -45,9 +46,10 @@ export async function GET(request: Request) {
       {
         headers: {
           ...CORS_HEADERS,
+          // Short cache — wrong thumbs must not stick across story refreshes.
           "Cache-Control": image
-            ? "public, s-maxage=600, stale-while-revalidate=3600"
-            : "public, s-maxage=60, stale-while-revalidate=120",
+            ? "public, s-maxage=120, stale-while-revalidate=600"
+            : "public, s-maxage=30, stale-while-revalidate=60",
         },
       }
     );

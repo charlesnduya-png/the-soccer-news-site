@@ -1,0 +1,16 @@
+tmp-import-aug20
+tmp-hosting
+tmp-*.js
+tmp-*.json
+tmp-*.html
+tmp-*.xml
+*.zip
+data
+shopify-theme
+soccer-co-ke-theme
+node_modules
+.next
+.git
+.cursor
+agent-transcripts
+terminals

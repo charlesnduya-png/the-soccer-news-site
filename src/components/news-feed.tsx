@@ -4,6 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import type { NewsArticle } from "@/lib/types";
 import type { NewsTopic } from "@/lib/news-api";
 import { useLiveRefresh } from "@/hooks/use-live-refresh";
+import {
+  imageLooksMismatchedForTitle,
+  isFragileNewsImage,
+} from "@/lib/news-image-loader";
 import { NewsGrid } from "./news-card";
 
 interface NewsFeedProps {
@@ -68,13 +72,36 @@ export function NewsFeed({
 
         const previousById = new Map(
           current
-            .filter((article) => article.image)
+            .filter(
+              (article) =>
+                article.image &&
+                !isFragileNewsImage(article.image) &&
+                !imageLooksMismatchedForTitle(article.image, article.title)
+            )
             .map((article) => [article.id, article.image as string])
         );
         const next = data.articles.map((article) => {
-          if (article.image) return article;
+          if (
+            article.image &&
+            !isFragileNewsImage(article.image) &&
+            !imageLooksMismatchedForTitle(article.image, article.title)
+          ) {
+            return article;
+          }
           const image = previousById.get(article.id);
-          return image ? { ...article, image } : article;
+          if (
+            image &&
+            !imageLooksMismatchedForTitle(image, article.title)
+          ) {
+            return { ...article, image };
+          }
+          if (
+            article.image &&
+            imageLooksMismatchedForTitle(article.image, article.title)
+          ) {
+            return { ...article, image: undefined };
+          }
+          return article;
         });
 
         const nextImaged = next.filter((article) => article.image).length;

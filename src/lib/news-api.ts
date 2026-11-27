@@ -577,6 +577,19 @@ function findJsonLdImage(value: unknown, baseUrl?: string): string | undefined {
 }
 
 function extractOgImageFromHtml(html: string, baseUrl?: string): string | undefined {
+  // JSON-LD first — og:image is often a recycled / wrong CMS default.
+  const scripts = html.matchAll(
+    /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
+  );
+  for (const match of scripts) {
+    try {
+      const image = findJsonLdImage(JSON.parse(match[1]), baseUrl);
+      if (image && !isGenericNewsImage(image)) return image;
+    } catch {
+      // Ignore malformed JSON-LD blocks.
+    }
+  }
+
   const patterns = [
     /property=["']og:image(?::secure_url)?["'][^>]*content=["']([^"']+)["']/i,
     /content=["']([^"']+)["'][^>]*property=["']og:image(?::secure_url)?["']/i,
@@ -594,18 +607,6 @@ function extractOgImageFromHtml(html: string, baseUrl?: string): string | undefi
     if (absolute && !isGenericNewsImage(absolute)) return absolute;
   }
 
-  const scripts = html.matchAll(
-    /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
-  );
-  for (const match of scripts) {
-    try {
-      const image = findJsonLdImage(JSON.parse(match[1]), baseUrl);
-      if (image && !isGenericNewsImage(image)) return image;
-    } catch {
-      // Ignore malformed JSON-LD blocks.
-    }
-  }
-
   // Last resort: first plausible <img> in the article body (skip icons/sprites).
   const articleHtml = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1] ?? html;
   for (const match of articleHtml.matchAll(/<img\b[^>]+>/gi)) {
@@ -615,7 +616,9 @@ function extractOgImageFromHtml(html: string, baseUrl?: string): string | undefi
       tag.match(/\bdata-src=["']([^"']+)["']/i)?.[1] ??
       tag.match(/\bdata-lazy-src=["']([^"']+)["']/i)?.[1];
     if (!src) continue;
-    if (/sprite|logo|icon|avatar|pixel|1x1|spacer|badge|emoji/i.test(src)) continue;
+    if (/sprite|logo|icon|avatar|pixel|1x1|spacer|badge|emoji|preloader|spinner/i.test(src)) {
+      continue;
+    }
     const width = Number(tag.match(/\bwidth=["']?(\d+)/i)?.[1] ?? 0);
     const height = Number(tag.match(/\bheight=["']?(\d+)/i)?.[1] ?? 0);
     if ((width > 0 && width < 120) || (height > 0 && height < 80)) continue;
@@ -797,12 +800,172 @@ function extractPublisherContent(html: string): string | undefined {
 
 function isGenericNewsImage(url?: string): boolean {
   if (!url) return true;
+  const lower = url.toLowerCase();
   return (
     /googleusercontent\.com\/J6_coFbogxhRI9iM864NL/i.test(url) ||
     /news\.google\.com\/.*favicon/i.test(url) ||
     /\/__og-image__\//i.test(url) ||
-    /\/og-image[-.][^/]+\.(?:png|webp)(?:\?|$)/i.test(url)
+    /\/og-image[-.][^/]+\.(?:png|webp)(?:\?|$)/i.test(url) ||
+    /\/(?:logo|logos|favicon|brand|sprite)(?:[-_/.]|$)/i.test(lower) ||
+    /[-_]logo\.(?:png|jpg|jpeg|webp|svg)(?:\?|$)/i.test(lower) ||
+    /social-images\/social-/i.test(lower) ||
+    /gpt-engineer-file-uploads/i.test(lower) ||
+    /tts-pre-loader|preloader|spinner|placeholder/i.test(lower)
   );
+}
+
+/** Significant title tokens used to detect mismatched CMS thumbnails. */
+function significantTitleTokens(title: string): string[] {
+  const cleaned = title
+    .toLowerCase()
+    .replace(
+      /\s*[-–|]\s*(bbc(?: sport)?|sky sports(?: pl)?|the guardian|onefootball|yahoo sports|the new york times|nytimes|citizen digital|mozzart sport(?: kenya)?|the star(?:,? kenya)?|goal\.com|livescore|daily express|espn|standard sports).*$/i,
+      ""
+    )
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const stop = new Set([
+    "the",
+    "and",
+    "for",
+    "with",
+    "from",
+    "that",
+    "this",
+    "have",
+    "has",
+    "was",
+    "are",
+    "will",
+    "after",
+    "over",
+    "into",
+    "about",
+    "their",
+    "they",
+    "been",
+    "than",
+    "when",
+    "what",
+    "how",
+    "who",
+    "vs",
+    "against",
+    "deal",
+    "says",
+    "said",
+  ]);
+  return cleaned
+    .split(" ")
+    .filter((word) => word.length > 2 && !stop.has(word));
+}
+
+function titlesAlign(expected: string, pageTitle: string): boolean {
+  if (!expected?.trim() || !pageTitle?.trim()) return true;
+  const expectedTokens = significantTitleTokens(expected);
+  const pageTokens = new Set(significantTitleTokens(pageTitle));
+  if (expectedTokens.length === 0 || pageTokens.size === 0) return true;
+  const hits = expectedTokens.filter((token) => pageTokens.has(token)).length;
+  const need =
+    expectedTokens.length <= 3
+      ? 1
+      : Math.min(3, Math.ceil(expectedTokens.length * 0.34));
+  return hits >= need;
+}
+
+/**
+ * Reject CMS thumbnails whose filename is clearly about someone/something
+ * else (e.g. HUSSEIN-og_image.webp on a Red Cross medical story).
+ */
+function imageFilenameAlignsWithTitle(imageUrl: string, title?: string): boolean {
+  if (!title?.trim()) return true;
+  try {
+    const file =
+      new URL(imageUrl).pathname.split("/").pop()?.split(".")[0]?.toLowerCase() ??
+      "";
+    const noise = new Set([
+      "image",
+      "photo",
+      "thumb",
+      "thumbnail",
+      "og",
+      "ogimage",
+      "conversions",
+      "upload",
+      "uploads",
+      "article",
+      "news",
+      "social",
+      "premium",
+      "untitled",
+      "default",
+      "featured",
+      "cover",
+      "poster",
+      "media",
+      "large",
+      "small",
+      "full",
+    ]);
+    const fileTokens = file
+      .replace(/[-_]+/g, " ")
+      .replace(/\d+/g, " ")
+      .split(/\s+/)
+      .map((token) => token.replace(/[^a-z]/g, ""))
+      .filter((token) => token.length >= 5 && !noise.has(token));
+    if (fileTokens.length === 0) return true;
+
+    const titleNorm = ` ${significantTitleTokens(title).join(" ")} `;
+    const hits = fileTokens.filter((token) => titleNorm.includes(` ${token} `));
+    return hits.length > 0;
+  } catch {
+    return true;
+  }
+}
+
+function extractPageTitle(html: string): string | undefined {
+  const og =
+    html.match(
+      /property=["']og:title["'][^>]*content=["']([^"']+)["']/i
+    )?.[1] ||
+    html.match(
+      /content=["']([^"']+)["'][^>]*property=["']og:title["']/i
+    )?.[1];
+  if (og?.trim()) return decodeHtmlEntities(og.trim());
+  const title = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1];
+  return title ? decodeHtmlEntities(title.trim()) : undefined;
+}
+
+function pickArticleImage(
+  html: string,
+  baseUrl: string,
+  expectedTitle?: string
+): string | undefined {
+  const candidates: string[] = [];
+  const push = (value?: string) => {
+    if (!value || !isUsableNewsImage(value)) return;
+    if (expectedTitle && !imageFilenameAlignsWithTitle(value, expectedTitle)) {
+      return;
+    }
+    if (!candidates.includes(value)) candidates.push(value);
+  };
+
+  // Prefer JSON-LD NewsArticle image — usually tied to the story, not site chrome.
+  const scripts = html.matchAll(
+    /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
+  );
+  for (const match of scripts) {
+    try {
+      push(findJsonLdImage(JSON.parse(match[1]), baseUrl));
+    } catch {
+      // Ignore malformed JSON-LD blocks.
+    }
+  }
+
+  push(extractOgImageFromHtml(html, baseUrl));
+
+  return candidates[0];
 }
 
 function isFragileExternalNewsImage(url?: string): boolean {
@@ -879,7 +1042,8 @@ async function resolveArticleLink(url: string): Promise<string> {
 
 async function fetchPublisherDetails(
   url: string,
-  resolvedUrl?: string
+  resolvedUrl?: string,
+  expectedTitle?: string
 ): Promise<{ content?: string; videoUrl?: string; image?: string }> {
   if (!url.startsWith("http")) return {};
 
@@ -894,10 +1058,15 @@ async function fetchPublisherDetails(
     publisherUrl !== url ? `${url}::${publisherUrl}` : publisherUrl;
   const cached = articleDetailsCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
+    const cachedImage =
+      cached.image &&
+      (!expectedTitle || imageFilenameAlignsWithTitle(cached.image, expectedTitle))
+        ? cached.image
+        : undefined;
     return {
       content: cached.content,
       videoUrl: cached.videoUrl,
-      image: cached.image,
+      image: cachedImage,
     };
   }
 
@@ -923,7 +1092,22 @@ async function fetchPublisherDetails(
     if (finalUrl.includes("news.google.com")) return {};
 
     const html = (await res.text()).slice(0, 750_000);
-    const image = extractOgImageFromHtml(html, finalUrl);
+    const pageTitle = extractPageTitle(html);
+    // Wrong decode / wrong landing page → do not attach that page's thumbnail.
+    if (expectedTitle && pageTitle && !titlesAlign(expectedTitle, pageTitle)) {
+      const details = {
+        content: extractPublisherContent(html),
+        videoUrl: extractVideoUrlFromHtml(html),
+        image: undefined as string | undefined,
+      };
+      articleDetailsCache.set(cacheKey, {
+        ...details,
+        expiresAt: Date.now() + 15 * 60 * 1000,
+      });
+      return details;
+    }
+
+    const image = pickArticleImage(html, finalUrl, expectedTitle);
     const details = {
       content: extractPublisherContent(html),
       videoUrl: extractVideoUrlFromHtml(html),
@@ -1713,8 +1897,18 @@ async function enrichArticleImages(
 
         if (resolved.includes("news.google.com")) return;
 
-        const details = await fetchPublisherDetails(article.link, resolved);
+        const details = await fetchPublisherDetails(
+          article.link,
+          resolved,
+          article.title
+        );
         if (!isUsableNewsImage(details.image)) return;
+        if (
+          details.image &&
+          !imageFilenameAlignsWithTitle(details.image, article.title)
+        ) {
+          return;
+        }
         enriched[index] = { ...article, image: details.image };
       })
     );
@@ -1731,23 +1925,32 @@ async function enrichArticleImages(
  */
 export async function resolveNewsArticleImage(
   link: string,
-  existing?: string
+  existing?: string,
+  expectedTitle?: string
 ): Promise<string | undefined> {
-  if (isUsableNewsImage(existing) && !isFragileExternalNewsImage(existing)) {
+  if (
+    existing &&
+    isUsableNewsImage(existing) &&
+    !isFragileExternalNewsImage(existing) &&
+    (!expectedTitle || imageFilenameAlignsWithTitle(existing, expectedTitle))
+  ) {
     return existing;
   }
   if (!link.startsWith("http")) return undefined;
 
-  const cachedDetails = articleDetailsCache.get(link);
-  if (cachedDetails && cachedDetails.expiresAt > Date.now()) {
-    if (isUsableNewsImage(cachedDetails.image)) return cachedDetails.image;
-  }
-
   const resolved = await resolveArticleLink(link);
   if (resolved.includes("news.google.com")) return undefined;
 
-  const details = await fetchPublisherDetails(link, resolved);
-  return isUsableNewsImage(details.image) ? details.image : undefined;
+  const details = await fetchPublisherDetails(link, resolved, expectedTitle);
+  if (!isUsableNewsImage(details.image)) return undefined;
+  if (
+    expectedTitle &&
+    details.image &&
+    !imageFilenameAlignsWithTitle(details.image, expectedTitle)
+  ) {
+    return undefined;
+  }
+  return details.image;
 }
 
 /** Fill missing thumbnails for the first N homepage cards (bounded). */
@@ -1769,7 +1972,11 @@ export async function ensureHomepageImages(
   await Promise.all(
     missing.map(async ({ article, index }) => {
       try {
-        const image = await resolveNewsArticleImage(article.link, article.image);
+        const image = await resolveNewsArticleImage(
+          article.link,
+          article.image,
+          article.title
+        );
         if (!image) return;
         next[index] = { ...article, image };
         attachResolvedArticleImage(article.id, article.link, image);
@@ -1802,16 +2009,17 @@ export function attachResolvedArticleImage(
   for (const [topic, entry] of newsCache) {
     let changed = false;
     const articles = entry.articles.map((article) => {
-      if (article.image) return article;
-      if (articleId && article.id === articleId) {
-        changed = true;
-        return { ...article, image };
+      // Only fill gaps — never overwrite an existing thumbnail (avoids cross-card swaps).
+      if (isUsableNewsImage(article.image)) return article;
+      const idMatch = Boolean(articleId && article.id === articleId);
+      const linkMatch = article.link === link;
+      if (!idMatch && !linkMatch) return article;
+      // Prefer exact id match; link-only match requires no conflicting id.
+      if (!idMatch && articleId && article.id && article.id !== articleId) {
+        return article;
       }
-      if (article.link === link) {
-        changed = true;
-        return { ...article, image };
-      }
-      return article;
+      changed = true;
+      return { ...article, image };
     });
     if (changed) {
       newsCache.set(topic, { ...entry, articles });
@@ -2212,21 +2420,27 @@ export async function getNewsArticleById(id: string): Promise<NewsArticle | null
 
   const details = needsEnrichment
     ? await withSoftTimeout(
-        fetchPublisherDetails(found.link),
+        fetchPublisherDetails(found.link, undefined, found.title),
         2500,
         {} as { content?: string; videoUrl?: string; image?: string }
       )
     : {};
 
-  const image = isGoogleLink
-    ? isUsableNewsImage(details.image)
-      ? details.image
-      : isUsableNewsImage(found.image)
-        ? found.image
-        : undefined
-    : isUsableNewsImage(found.image)
+  const trustedFound =
+    isUsableNewsImage(found.image) &&
+    (!found.title || imageFilenameAlignsWithTitle(found.image!, found.title))
       ? found.image
-      : details.image;
+      : undefined;
+  const trustedDetails =
+    isUsableNewsImage(details.image) &&
+    (!found.title ||
+      imageFilenameAlignsWithTitle(details.image!, found.title))
+      ? details.image
+      : undefined;
+
+  const image = isGoogleLink
+    ? trustedDetails ?? trustedFound
+    : trustedFound ?? trustedDetails;
 
   const article: NewsArticle = {
     ...found,

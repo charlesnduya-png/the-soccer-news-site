@@ -6,6 +6,7 @@ import { useLiveRefresh } from "@/hooks/use-live-refresh";
 import { NewsArticleImage } from "@/components/news-article-image";
 import { NewsVideoCardMedia } from "@/components/news-video-card-media";
 import {
+  imageLooksMismatchedForTitle,
   isFragileNewsImage,
   resolveNewsImageClient,
 } from "@/lib/news-image-loader";
@@ -26,18 +27,23 @@ function ArticleImage({
   src,
   articleLink,
   articleId,
+  articleTitle,
   priority,
 }: {
   src?: string;
   articleLink?: string;
   articleId?: string;
+  articleTitle?: string;
   priority?: boolean;
 }) {
   return (
     <NewsArticleImage
+      key={articleId || articleLink}
       src={src}
       articleLink={articleLink}
       articleId={articleId}
+      articleTitle={articleTitle}
+      alt={articleTitle}
       priority={priority}
       className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]"
     />
@@ -85,6 +91,7 @@ function FeaturedHero({ article }: { article: NewsArticle }) {
             poster={poster}
             articleLink={article.link}
             articleId={article.id}
+            articleTitle={article.title}
             priority
             featured
           />
@@ -114,6 +121,7 @@ function FeaturedHero({ article }: { article: NewsArticle }) {
           src={poster}
           articleLink={article.link}
           articleId={article.id}
+          articleTitle={article.title}
           priority
         />
       </div>
@@ -160,6 +168,7 @@ function SecondaryStory({ article }: { article: NewsArticle }) {
             poster={poster}
             articleLink={article.link}
             articleId={article.id}
+            articleTitle={article.title}
           />
         </div>
         <div className="flex flex-col justify-center py-0.5">
@@ -187,6 +196,7 @@ function SecondaryStory({ article }: { article: NewsArticle }) {
           src={poster}
           articleLink={article.link}
           articleId={article.id}
+          articleTitle={article.title}
         />
         <div className="absolute inset-0 bg-black/10 transition group-hover:bg-black/0" />
       </div>
@@ -224,6 +234,7 @@ function FeatureCard({ article }: { article: NewsArticle }) {
             poster={poster}
             articleLink={article.link}
             articleId={article.id}
+            articleTitle={article.title}
           />
         </div>
         <div className="p-4 pt-3">
@@ -251,6 +262,7 @@ function FeatureCard({ article }: { article: NewsArticle }) {
           src={poster}
           articleLink={article.link}
           articleId={article.id}
+          articleTitle={article.title}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#07060f]/60 via-transparent to-transparent" />
       </div>
@@ -331,6 +343,7 @@ export function HomeNews({ initialArticles = [], limit = 12 }: HomeNewsProps) {
         const image = await resolveNewsImageClient({
           link: article.link,
           articleId: article.id,
+          title: article.title,
           existingImage: article.image,
         });
         if (cancelled || !image) return;
@@ -373,11 +386,14 @@ export function HomeNews({ initialArticles = [], limit = 12 }: HomeNewsProps) {
         }
 
         // Carry forward thumbnails when a refresh briefly returns image-less cards.
+        // Skip fragile or title-mismatched thumbs so wrong CMS images do not stick.
         const previousById = new Map(
           current
             .filter(
               (article) =>
-                article.image && !isFragileNewsImage(article.image)
+                article.image &&
+                !isFragileNewsImage(article.image) &&
+                !imageLooksMismatchedForTitle(article.image, article.title)
             )
             .map((article) => [article.id, article.image as string])
         );
@@ -385,19 +401,38 @@ export function HomeNews({ initialArticles = [], limit = 12 }: HomeNewsProps) {
           current
             .filter(
               (article) =>
-                article.image && !isFragileNewsImage(article.image)
+                article.image &&
+                !isFragileNewsImage(article.image) &&
+                !imageLooksMismatchedForTitle(article.image, article.title)
             )
             .map((article) => [article.link, article.image as string])
         );
 
         // Keep API newest-first order (Aug 20 river), only patch missing images.
         return data.articles.map((article) => {
-          if (article.image && !isFragileNewsImage(article.image)) {
+          if (
+            article.image &&
+            !isFragileNewsImage(article.image) &&
+            !imageLooksMismatchedForTitle(article.image, article.title)
+          ) {
             return article;
           }
           const image =
             previousById.get(article.id) ?? previousByLink.get(article.link);
-          return image ? { ...article, image } : article;
+          if (
+            image &&
+            !imageLooksMismatchedForTitle(image, article.title)
+          ) {
+            return { ...article, image };
+          }
+          // Drop a mismatched RSS/API thumb rather than show the wrong face.
+          if (
+            article.image &&
+            imageLooksMismatchedForTitle(article.image, article.title)
+          ) {
+            return { ...article, image: undefined };
+          }
+          return article;
         });
       });
     },
@@ -451,7 +486,7 @@ export function HomeNews({ initialArticles = [], limit = 12 }: HomeNewsProps) {
       <div className="home-news__hero overflow-hidden rounded-2xl border border-white/10 bg-[#0c0814]/90 shadow-[0_24px_64px_rgba(0,0,0,0.35)]">
         <div className="grid lg:grid-cols-5">
           <div className="lg:col-span-3">
-            <FeaturedHero article={hero} />
+            <FeaturedHero key={hero.id} article={hero} />
           </div>
           <div className="home-news__sidebar flex flex-col justify-center gap-6 border-t border-white/10 p-5 sm:p-6 lg:col-span-2 lg:border-l lg:border-t-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/40">

@@ -170,9 +170,12 @@ export default async function NewsArticlePage({ params }: PageProps) {
         ) : (
           <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-2xl border border-white/10 bg-[#110c1c]">
             <NewsArticleImage
+              key={article.id}
               src={article.image}
               articleLink={article.link}
               articleId={article.id}
+              articleTitle={article.title}
+              alt={article.title}
               priority
               className="h-full w-full object-cover"
             />

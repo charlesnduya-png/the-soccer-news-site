@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   NEWS_IMAGE_PLACEHOLDER,
   cacheResolvedNewsImage,
+  clearResolvedNewsImage,
   getCachedResolvedNewsImage,
   isFragileNewsImage,
   newsImageCandidates,
@@ -15,6 +16,8 @@ type NewsArticleImageProps = {
   /** Article page / Google News link — used to resolve a thumbnail when `src` is missing. */
   articleLink?: string;
   articleId?: string;
+  /** Headline used server-side to reject mismatched CMS thumbnails. */
+  articleTitle?: string;
   alt?: string;
   className?: string;
   loading?: "lazy" | "eager";
@@ -25,40 +28,52 @@ export function NewsArticleImage({
   src,
   articleLink,
   articleId,
+  articleTitle,
   alt = "",
   className = "absolute inset-0 h-full w-full object-cover",
   loading = "lazy",
   priority = false,
 }: NewsArticleImageProps) {
-  const cacheKey = articleId || articleLink || src || "";
-  const cached = cacheKey ? getCachedResolvedNewsImage(cacheKey) : undefined;
-  const initial = cached || (src && !isFragileNewsImage(src) ? src : undefined);
+  const cacheKey = articleId || articleLink || "";
+  const goodSrc = src && !isFragileNewsImage(src) ? src : undefined;
+  // Prefer the article's own image over a stale client cache (prevents swaps).
+  const initial =
+    goodSrc ||
+    (cacheKey ? getCachedResolvedNewsImage(cacheKey) : undefined);
   const [resolvedSrc, setResolvedSrc] = useState<string | undefined>(initial);
   const [resolving, setResolving] = useState(false);
   const [index, setIndex] = useState(0);
   const resolveAttemptKey = useRef<string>("");
+  const activeKey = useRef(cacheKey);
 
   useEffect(() => {
+    activeKey.current = cacheKey;
     const nextCached = cacheKey
       ? getCachedResolvedNewsImage(cacheKey)
       : undefined;
-    setResolvedSrc(
-      nextCached || (src && !isFragileNewsImage(src) ? src : undefined)
-    );
+    setResolvedSrc(goodSrc || nextCached);
     setIndex(0);
     resolveAttemptKey.current = "";
-  }, [src, cacheKey]);
+
+    // If the card now has a trusted RSS/GNews image, keep cache in sync.
+    if (cacheKey && goodSrc) {
+      cacheResolvedNewsImage(cacheKey, goodSrc);
+    }
+  }, [goodSrc, cacheKey, src]);
 
   // Resolve publisher thumbnails for missing / fragile RSS images (esp. Google News).
   useEffect(() => {
     if (!articleLink?.startsWith("http")) return;
+    if (goodSrc) {
+      resolveAttemptKey.current = `${cacheKey}|good`;
+      return;
+    }
 
-    const attemptKey = `${cacheKey}|${src ?? ""}`;
+    const attemptKey = `${cacheKey}|${articleLink}|${articleTitle ?? ""}`;
     if (resolveAttemptKey.current === attemptKey) return;
 
-    const hasGoodSrc = Boolean(src && !isFragileNewsImage(src));
     const hasCached = Boolean(cacheKey && getCachedResolvedNewsImage(cacheKey));
-    if (hasGoodSrc || hasCached) {
+    if (hasCached) {
       resolveAttemptKey.current = attemptKey;
       return;
     }
@@ -72,9 +87,11 @@ export function NewsArticleImage({
         const image = await resolveNewsImageClient({
           link: articleLink as string,
           articleId,
+          title: articleTitle,
           existingImage: src,
         });
         if (cancelled || !image) return;
+        if (activeKey.current !== cacheKey) return;
         if (cacheKey) cacheResolvedNewsImage(cacheKey, image);
         setResolvedSrc(image);
         setIndex(0);
@@ -90,7 +107,7 @@ export function NewsArticleImage({
     return () => {
       cancelled = true;
     };
-  }, [articleLink, articleId, src, cacheKey]);
+  }, [articleLink, articleId, articleTitle, src, cacheKey, goodSrc]);
 
   const candidates = useMemo(
     () => newsImageCandidates(resolvedSrc, { priority }),
@@ -105,12 +122,15 @@ export function NewsArticleImage({
         candidates[next] === NEWS_IMAGE_PLACEHOLDER;
 
       if (atPlaceholder && articleLink?.startsWith("http")) {
+        if (cacheKey) clearResolvedNewsImage(cacheKey);
         void resolveNewsImageClient({
           link: articleLink,
           articleId,
+          title: articleTitle,
           existingImage: src,
         }).then((image) => {
           if (!image) return;
+          if (activeKey.current !== cacheKey) return;
           if (cacheKey) cacheResolvedNewsImage(cacheKey, image);
           setResolvedSrc(image);
           setIndex(0);
@@ -127,9 +147,9 @@ export function NewsArticleImage({
     <span className="news-article-image relative block h-full w-full overflow-hidden bg-[#120c1c]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        key={`${resolvedSrc ?? "empty"}:${index}`}
+        key={`${cacheKey}:${resolvedSrc ?? "empty"}:${index}`}
         src={currentSrc}
-        alt={alt}
+        alt={alt || articleTitle || ""}
         className={className}
         loading={priority ? "eager" : loading}
         fetchPriority={priority ? "high" : "auto"}
