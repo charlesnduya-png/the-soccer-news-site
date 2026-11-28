@@ -14,7 +14,7 @@ import { toVideoEmbed, videoDescription } from "@/lib/news-video";
 import { SITE_NAME, SITE_URL, metaDescription } from "@/lib/seo";
 import { formatNewsDate } from "@/lib/utils";
 
-export const revalidate = 120;
+export const dynamic = "force-dynamic";
 
 interface PageProps {
   params: Promise<{ id: string }>;

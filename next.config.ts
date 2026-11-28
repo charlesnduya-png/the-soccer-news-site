@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Easier deploy on VPS / Docker / shared Node hosts
-  output: "standalone",
+  // Standalone for VPS/Docker; omit on Vercel so lambdas package correctly
+  ...(process.env.VERCEL ? {} : { output: "standalone" as const }),
   // Faster production responses
   compress: true,
   poweredByHeader: false,

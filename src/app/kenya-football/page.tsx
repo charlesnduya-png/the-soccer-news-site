@@ -7,7 +7,7 @@ import { getNews } from "@/lib/news-api";
 import { PAGE_SEO } from "@/lib/seo";
 
 export const metadata: Metadata = PAGE_SEO.kenyaFootball;
-export const revalidate = 120;
+export const dynamic = "force-dynamic";
 
 export default async function KenyaFootballPage() {
   const articles = await getNews(24, "kenyan-football");

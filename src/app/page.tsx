@@ -16,7 +16,6 @@ import { PAGE_SEO } from "@/lib/seo";
 export const metadata: Metadata = PAGE_SEO.home;
 /** Keep embed=? variants from sharing a cached hero HTML shell. */
 export const dynamic = "force-dynamic";
-export const revalidate = 0;
 
 type HomePageProps = {
   searchParams: Promise<{ embed?: string }>;

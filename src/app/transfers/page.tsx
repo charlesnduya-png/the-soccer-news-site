@@ -5,7 +5,7 @@ import { getNews } from "@/lib/news-api";
 import { PAGE_SEO } from "@/lib/seo";
 
 export const metadata: Metadata = PAGE_SEO.transfers;
-export const revalidate = 120;
+export const dynamic = "force-dynamic";
 
 export default async function TransfersPage() {
   const transfers = await getNews(20, "transfers");

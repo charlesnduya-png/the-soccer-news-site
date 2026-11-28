@@ -7,7 +7,7 @@ import { PAGE_SEO } from "@/lib/seo";
 
 export const metadata: Metadata = PAGE_SEO.scorers;
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export default async function ScorersPage() {
   const scorers = await getScorers();

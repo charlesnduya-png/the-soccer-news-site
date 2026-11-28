@@ -7,7 +7,7 @@ import { PAGE_SEO } from "@/lib/seo";
 
 export const metadata: Metadata = PAGE_SEO.results;
 
-export const revalidate = 600;
+export const dynamic = "force-dynamic";
 
 export default async function ResultsPage() {
   const results = await getMatches("FINISHED");

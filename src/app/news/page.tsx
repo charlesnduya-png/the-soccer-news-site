@@ -9,7 +9,7 @@ import { getNewsTopicFromParam, newsTopicLabel } from "@/lib/league-news-config"
 import { getNews } from "@/lib/news-api";
 import { newsTopicMetadata } from "@/lib/seo";
 
-export const revalidate = 120;
+export const dynamic = "force-dynamic";
 
 type NewsPageProps = {
   searchParams: Promise<{ topic?: string }>;

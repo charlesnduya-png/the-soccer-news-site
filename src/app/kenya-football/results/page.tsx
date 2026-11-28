@@ -18,7 +18,7 @@ export const metadata: Metadata = buildPageMetadata({
   ],
 });
 
-export const revalidate = 900;
+export const dynamic = "force-dynamic";
 
 export default async function KenyanResultsPage() {
   const results = await getKenyanResults();

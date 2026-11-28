@@ -18,7 +18,8 @@ export const metadata: Metadata = buildPageMetadata({
   ],
 });
 
-export const revalidate = 900;
+// force-dynamic: avoids Vercel CLI Windows lambda packaging bug for ISR routes
+export const dynamic = "force-dynamic";
 
 export default async function KenyanFixturesPage() {
   const { live, recent, upcoming } = await getKenyanMatchBoard();

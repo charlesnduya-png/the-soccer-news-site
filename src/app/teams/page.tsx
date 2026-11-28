@@ -7,7 +7,7 @@ import { PAGE_SEO } from "@/lib/seo";
 
 export const metadata: Metadata = PAGE_SEO.teams;
 
-export const revalidate = 86400;
+export const dynamic = "force-dynamic";
 
 export default async function TeamsPage() {
   const teams = await getTeams();
