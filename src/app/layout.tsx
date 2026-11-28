@@ -12,7 +12,7 @@ import { ThemeProvider, themeBootScript } from "@/components/theme-provider";
 import { rootMetadata } from "@/lib/seo";
 import "./globals.css";
 
-const mybetEmbedBootScript = `(function(){try{var q=new URLSearchParams(location.search);if(q.get("embed")==="mybet"||q.get("embed")==="1"){sessionStorage.setItem("mybet-embed","1");}if(sessionStorage.getItem("mybet-embed")==="1"&&window.parent!==window){document.documentElement.dataset.mybetEmbed="1";}}catch(e){}})();`;
+const mybetEmbedBootScript = `(function(){try{var q=new URLSearchParams(location.search);var embed=q.get("embed")==="mybet"||q.get("embed")==="1";var inFrame=window.parent!==window;if(embed||inFrame){try{sessionStorage.setItem("mybet-embed","1");}catch(e){}document.documentElement.dataset.mybetEmbed="1";document.documentElement.classList.add("mybet-embed");}}catch(e){}})();`;
 
 const inter = Inter({
   variable: "--font-inter",

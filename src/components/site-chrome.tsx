@@ -18,27 +18,20 @@ export function HideOnMyBetEmbed({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const embed = searchParams.get("embed");
-    if (embed === "mybet" || embed === "1") {
+    const inIframe = window.parent !== window;
+    const shouldHide =
+      embed === "mybet" || embed === "1" || inIframe;
+
+    if (shouldHide) {
       try {
         sessionStorage.setItem("mybet-embed", "1");
       } catch {
         /* ignore */
       }
       document.documentElement.dataset.mybetEmbed = "1";
+      document.documentElement.classList.add("mybet-embed");
       setHide(true);
       return;
-    }
-
-    try {
-      const stored = sessionStorage.getItem("mybet-embed") === "1";
-      const inIframe = window.parent !== window;
-      if (stored && inIframe) {
-        document.documentElement.dataset.mybetEmbed = "1";
-        setHide(true);
-        return;
-      }
-    } catch {
-      /* ignore */
     }
 
     setHide(false);

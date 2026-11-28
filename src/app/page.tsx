@@ -14,7 +14,9 @@ import { getNews } from "@/lib/news-api";
 import { PAGE_SEO } from "@/lib/seo";
 
 export const metadata: Metadata = PAGE_SEO.home;
-export const revalidate = 120;
+/** Keep embed=? variants from sharing a cached hero HTML shell. */
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 type HomePageProps = {
   searchParams: Promise<{ embed?: string }>;
