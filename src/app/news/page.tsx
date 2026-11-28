@@ -12,7 +12,7 @@ import { newsTopicMetadata } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 type NewsPageProps = {
-  searchParams: Promise<{ topic?: string }>;
+  searchParams: Promise<{ topic?: string; embed?: string }>;
 };
 
 export async function generateMetadata({
@@ -24,19 +24,22 @@ export async function generateMetadata({
 }
 
 export default async function NewsPage({ searchParams }: NewsPageProps) {
-  const { topic: topicParam } = await searchParams;
+  const { topic: topicParam, embed } = await searchParams;
   const topic = getNewsTopicFromParam(topicParam);
   const label = newsTopicLabel(topic);
   const articles = await getNews(24, topic);
+  const hideHero = embed === "mybet" || embed === "1";
 
   return (
     <>
       <NewsJsonLd />
-      <PageHero
-        title={`${label} News`}
-        subtitle="Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and 10 more European leagues — plus Kenyan football — updated automatically."
-        badge="News"
-      />
+      {!hideHero ? (
+        <PageHero
+          title={`${label} News`}
+          subtitle="Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and 10 more European leagues — plus Kenyan football — updated automatically."
+          badge="News"
+        />
+      ) : null}
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <Suspense fallback={null}>
           <LeagueNewsPicker active={topic} />
