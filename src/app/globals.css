@@ -12,8 +12,16 @@ html.mybet-embed .home-quick-nav,
 html[data-mybet-embed="1"] body > footer,
 html.mybet-embed body > footer,
 html[data-mybet-embed="1"] footer.mt-auto,
-html.mybet-embed footer.mt-auto {
+html.mybet-embed footer.mt-auto,
+html[data-mybet-embed="1"] .statistics-float-wrap,
+html.mybet-embed .statistics-float-wrap,
+html[data-mybet-embed="1"] .football-assistant,
+html.mybet-embed .football-assistant,
+html[data-mybet-embed="1"] .coach-bolt-backdrop,
+html.mybet-embed .coach-bolt-backdrop {
   display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 :root,
