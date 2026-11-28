@@ -21,27 +21,21 @@ const StatisticsFloat = dynamic(
   { ssr: false, loading: () => null }
 );
 
-function shouldShowWidgets() {
-  if (typeof window === "undefined") return false;
-  if (window.parent !== window) return false;
-  const embed = new URLSearchParams(window.location.search).get("embed");
-  if (embed === "mybet" || embed === "1") return false;
-  try {
-    if (sessionStorage.getItem("mybet-embed") === "1") return false;
-  } catch {
-    /* ignore */
-  }
-  return true;
-}
-
 export function DeferredWidgets() {
-  const [show, setShow] = useState(false);
+  const [allow, setAllow] = useState(false);
 
   useEffect(() => {
-    setShow(shouldShowWidgets());
+    const params = new URLSearchParams(window.location.search);
+    const embed = params.get("embed");
+    const inFrame = window.parent !== window;
+    if (embed === "mybet" || embed === "1" || inFrame) {
+      setAllow(false);
+      return;
+    }
+    setAllow(true);
   }, []);
 
-  if (!show) return null;
+  if (!allow) return null;
 
   return (
     <>

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* MyBet / iframe embed — hide soccer branding hero + header + footer */
+/* MyBet / iframe embed — hide soccer branding hero + header + footer + floats */
 html[data-mybet-embed="1"] .site-header,
 html.mybet-embed .site-header,
 html[data-mybet-embed="1"] .home-masthead,
@@ -20,8 +20,6 @@ html.mybet-embed .football-assistant,
 html[data-mybet-embed="1"] .coach-bolt-backdrop,
 html.mybet-embed .coach-bolt-backdrop {
   display: none !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
 }
 
 :root,
